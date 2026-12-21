@@ -1,11 +1,32 @@
 cff-version: 1.2.0
-title: "Efficiently architecting VQAs: code repository"
-message: "If you use this repository, please cite the associated paper."
+message: "If you use this code, please cite the paper."
+title: "vqa-ansatz-dse: design space exploration of variational quantum ansatzes"
 type: software
 authors:
   - family-names: "Sanz"
     given-names: "Rodrigo M."
+    orcid: "https://orcid.org/0009-0008-2345-6621"
 repository-code: "https://github.com/rodrimsanz/vqa-ansatz-dse"
-url: "https://github.com/rodrimsanz/vqa-ansatz-dse"
 license: "MIT"
-abstract: "Code accompanying the paper on expressibility, trainability, and resource-aware design space exploration of variational quantum ansatzes."
+abstract: "Code for evaluating the expressibility, trainability and resource cost of parametrized quantum circuits, and for finding the Pareto-optimal ones."
+keywords:
+  - variational quantum algorithms
+  - parametrized quantum circuits
+  - design space exploration
+  - Pareto optimality
+preferred-citation:
+  type: article
+  title: "Efficiently Architecting VQAs: Expressibility–Trainability–Resources Pareto-Optimality"
+  authors:
+    - family-names: "Sanz"
+      given-names: "Rodrigo M."
+    - family-names: "Anglés-Castillo"
+      given-names: "Andreu"
+    - family-names: "Alarcón"
+      given-names: "Eduard"
+    - family-names: "Almudéver"
+      given-names: "Carmen G."
+  journal: "IEEE Transactions on Quantum Engineering"
+  volume: 7
+  year: 2026
+  doi: "10.1109/TQE.2026.3721256"

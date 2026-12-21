@@ -1,29 +1,31 @@
 """
-ansatzes.py  –  Módulo unificado de ansatzes VQE (n=1..19)
-==============================================================
-Modos de salida:
-  mode="expval"  →  <H>  (para trainability / VQE)
-  mode="state"   →  statevector  (para expressibility)
+ansatzes_unified.py - the 19 parametrized quantum circuits of Sim et al.
+(Adv. Quantum Technol. 2, 1900070, 2019), as PennyLane QNodes.
 
-Uso básico
-----------
-import ansatzes as A
+Output modes
+------------
+mode="expval"  ->  <H>          (trainability, VQE)
+mode="state"   ->  statevector  (expressibility)
 
-A.configure(n_qubits=4, L_layers=2, mode="expval")
-A.H = mi_hamiltoniano          # opcional; si no, usa sum(Z_i)
-circuits = A.get_circuits()    # lista de 19 QNodes
-energy   = circuits[0](params) # devuelve <H>
+Basic usage
+-----------
+import ansatzes_unified as A
 
-A.configure(4, 2, mode="state")
-circuits = A.get_circuits()
-psi      = circuits[0](params) # devuelve statevector
+A.configure(4, 2, output_mode="expval")   # 4 qubits, 2 layers
+A.H = my_hamiltonian                      # optional; default is sum(Z_i)
+circuits = A.get_circuits()               # list of 19 QNodes
+params   = np.random.uniform(0, 2 * np.pi, A.n_params(3, 4, 2))
+energy   = circuits[2](params)            # ansatz A03
+
+Every QNode also accepts a batch: pass an array of shape (n_params, batch) to
+evaluate many parameter vectors in a single call.
 """
 
 import pennylane as qml
 from pennylane import numpy as np
 
 # ─────────────────────────────────────────────
-#  Estado global del módulo
+#  Module state
 # ─────────────────────────────────────────────
 n_qubits: int = 4
 L: int = 1
@@ -32,13 +34,17 @@ dev = None
 H = None
 _circuits: list | None = None
 
+# A09 opens every layer with Hadamards. Set to False to apply them only once,
+# before the first layer, as earlier versions of this code did.
+A09_HADAMARDS_EVERY_LAYER = True
+
 
 # ─────────────────────────────────────────────
-#  Utilidades internas
+#  Internal helpers
 # ─────────────────────────────────────────────
 
 class ParamStream:
-    """Consume parámetros de un array de forma secuencial."""
+    """Hands out the entries of a parameter array one after another."""
     def __init__(self, params):
         self.params = params
         self.i = 0
@@ -55,7 +61,7 @@ class ParamStream:
 
 
 def layer_rot(ps: ParamStream, wires, pattern: str = "RXRZ"):
-    """Capa de rotaciones locales."""
+    """Layer of single-qubit rotations."""
     pattern = pattern.upper()
     for w in wires:
         if pattern == "RXRZ":
@@ -67,11 +73,11 @@ def layer_rot(ps: ParamStream, wires, pattern: str = "RXRZ"):
             qml.RY(ps.one(), wires=w)
             qml.RZ(ps.one(), wires=w)
         else:
-            raise ValueError(f"Patrón de rotación no soportado: {pattern!r}")
+            raise ValueError(f"Unsupported rotation pattern: {pattern!r}")
 
 
 def apply_pairs(pairs, gate: str = "CNOT", ps: ParamStream | None = None):
-    """Aplica puertas de dos qubits sobre una lista de pares."""
+    """Apply a two-qubit gate to each (control, target) pair."""
     gate = gate.upper()
     for a, b in pairs:
         if gate == "CNOT":
@@ -83,11 +89,11 @@ def apply_pairs(pairs, gate: str = "CNOT", ps: ParamStream | None = None):
         elif gate == "CRX":
             qml.CRX(ps.one() if ps else 0.0, wires=[a, b])
         else:
-            raise ValueError(f"Puerta de dos qubits no soportada: {gate!r}")
+            raise ValueError(f"Unsupported two-qubit gate: {gate!r}")
 
 
 # ─────────────────────────────────────────────
-#  Topologías de conectividad
+#  Connectivity patterns
 # ─────────────────────────────────────────────
 
 def pairs_chain(n):
@@ -110,27 +116,39 @@ def pairs_ring_inverse(n):
 
 
 # ─────────────────────────────────────────────
-#  Presupuesto de parámetros
+#  Parameter counts
 # ─────────────────────────────────────────────
 
 def per_layer_budget(n: int) -> int:
-    """Número máximo de parámetros por layer (caso más costoso)."""
+    """Largest number of parameters per layer in the family (A05 and A06)."""
     return 4 * n + n * (n - 1)
 
 
+def n_params(ansatz: int, n: int, layers: int) -> int:
+    """Exact number of trainable parameters of ansatz 1..19."""
+    per_layer = {
+        1: 2 * n, 2: 2 * n, 3: 3 * n - 1, 4: 3 * n - 1,
+        5: n * n + 3 * n, 6: n * n + 3 * n, 7: 5 * n - 1, 8: 5 * n - 1,
+        9: n, 10: 2 * n, 11: 4 * n - 4, 12: 4 * n - 4,
+        13: 4 * n, 14: 4 * n, 15: 2 * n, 16: 3 * n - 1, 17: 3 * n - 1,
+        18: 3 * n, 19: 3 * n,
+    }
+    return layers * per_layer[ansatz]
+
+
 # ─────────────────────────────────────────────
-#  Medida final: expval vs state
+#  Final measurement: expval or state
 # ─────────────────────────────────────────────
 
 def _measurement():
-    """Retorna la medida apropiada según el modo activo del módulo."""
+    """Measurement that matches the active output mode."""
     if mode == "state":
         return qml.state()
     return qml.expval(H)
 
 
 # ─────────────────────────────────────────────
-#  Configuración y construcción de QNodes
+#  Configuration and QNode construction
 # ─────────────────────────────────────────────
 
 def configure(
@@ -140,14 +158,14 @@ def configure(
     device_name: str = "default.qubit",
 ):
     """
-    Reconfigura el módulo y reconstruye los 19 QNodes.
+    Set the module state and rebuild the 19 QNodes.
 
-    Parámetros
+    Parameters
     ----------
-    n           : número de qubits
-    L_layers    : número de capas del ansatz
-    output_mode : "expval" (valor esperado de H) o "state" (statevector)
-    device_name : nombre del dispositivo PennyLane
+    n           : number of qubits
+    L_layers    : number of ansatz layers
+    output_mode : "expval" (expectation value of H) or "state" (statevector)
+    device_name : PennyLane device name
     """
     global n_qubits, L, mode, dev, H, _circuits
     n_qubits = int(n)
@@ -155,17 +173,17 @@ def configure(
     mode = output_mode.lower()
 
     if mode not in ("expval", "state"):
-        raise ValueError(f"output_mode debe ser 'expval' o 'state', no {mode!r}")
+        raise ValueError(f"output_mode must be 'expval' or 'state', not {mode!r}")
 
     dev = qml.device(device_name, wires=n_qubits)
 
-    # Hamiltoniano por defecto: sum(Z_i)
+    # Default Hamiltonian: sum(Z_i)
     H = qml.Hamiltonian(
         [1.0] * n_qubits,
         [qml.PauliZ(i) for i in range(n_qubits)],
     )
 
-    # ── Definición de los 19 ansatzes ──────────────────────────────────────
+    # ── Definition of the 19 ansatzes ──────────────────────────────────────
 
     @qml.qnode(dev, interface="autograd")
     def circuit1(params):
@@ -238,10 +256,11 @@ def configure(
 
     @qml.qnode(dev, interface="autograd")
     def circuit9(params):
-        for w in range(n_qubits):
-            qml.Hadamard(wires=w)
         ps = ParamStream(params)
-        for _ in range(L):
+        for layer in range(L):
+            if layer == 0 or A09_HADAMARDS_EVERY_LAYER:
+                for w in range(n_qubits):
+                    qml.Hadamard(wires=w)
             apply_pairs(pairs_chain(n_qubits), "CZ")
             for w in range(n_qubits):
                 qml.RX(ps.one(), wires=w)
@@ -356,11 +375,11 @@ def configure(
 
 
 def get_circuits() -> list:
-    """Devuelve la lista de los 19 QNodes en orden (1-indexados por posición)."""
+    """Return the 19 QNodes in order: ansatz k is at position k - 1."""
     if _circuits is None:
-        raise RuntimeError("Llama primero a configure().")
+        raise RuntimeError("Call configure() first.")
     return list(_circuits)
 
 
-# ── Inicialización por defecto ─────────────────────────────────────────────
+# ── Default initialisation ─────────────────────────────────────────────
 configure(n_qubits, L, mode)
