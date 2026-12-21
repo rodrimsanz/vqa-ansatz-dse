@@ -1,5 +1,5 @@
-pennylane
-numpy
-matplotlib
+pennylane>=0.40
+numpy>=1.26
+pandas>=2.0
+matplotlib>=3.7
 jupyter
-scipy
