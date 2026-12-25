@@ -75,7 +75,7 @@ def plot_pareto(df: pd.DataFrame, ax=None):
     for (label, (budget, color)), style in zip(BUDGETS.items(), ("-", "--", ":")):
         front = pareto_front(df, budget)
         ax.plot(front.trainability, front.expressibility, style, color=color, lw=2.2, zorder=2, label=label)
-    labels = {"A10-L1": (7, 7), "A12-L3": (8, 7), "A08-L1": (8, 7), "A04-L1": (-6, -17), "A01-L1": (7, 7)}
+    labels = {"A10-L1": (7, 7), "A12-L3": (8, 7), "A08-L1": (8, 7), "A04-L1": (-12, -20), "A01-L1": (7, 7)}
     for name, offset in labels.items():
         if name in df.index:
             ax.annotate(name, (df.trainability[name], df.expressibility[name]),
