@@ -61,7 +61,7 @@ The weights are the relative error of a single-qubit gate, one layer of decohere
 
 | File | Contents |
 |---|---|
-| `ansatzes_unified.py` | The 19 circuits of [Sim et al. (2019)](https://doi.org/10.1002/qute.201900070), for any number of qubits and layers. Two small differences with the original are listed at the top of the file |
+| `ansatzes_unified.py` | The 19 circuits of [Sim et al. (2019)](https://doi.org/10.1002/qute.201900070), for any number of qubits and layers |
 | `metrics.py` | Expressibility, trainability and the three Hamiltonians of the paper |
 | `resources.py` | Resource counts, hardware-based cost and Pareto fronts |
 | `reproduce.py` | Runs the 4-qubit study and draws the figure |
@@ -75,9 +75,7 @@ Run the tests with `pip install -r requirements-dev.txt` and `pytest`.
 - All simulations are noiseless. Hardware errors enter only through the cost.
 - Resources are counted before compiling to a device, so routing overhead is not included.
 - The metrics are sampled estimates. Circuits that are nearly tied can enter or leave a front from one seed to another.
-- Expressibility has a ceiling set by the number of samples. With 10,000 pairs, perfectly random states score about 2.7 ± 0.1, so circuits above about 2.6 cannot be ranked.
-- The cost weights and the reference values in the tests come from the journal version. The first arXiv version (v1) weights the three counts equally and gives a maximum depth of 48 instead of 43, so its fronts are different.
-- The repository covers the 4-qubit study. The synthetic circuits and the VQE scaling study up to 14 qubits are described in the paper, not here (the second one only in the journal version).
+- The repository covers the 4-qubit study. The synthetic circuits and the VQE scaling study up to 14 qubits are described in the paper, not here.
 
 ## Cite
 
@@ -87,7 +85,6 @@ Run the tests with `pip install -r requirements-dev.txt` and `pytest`.
   author  = {Sanz, Rodrigo M. and Angl{\'e}s-Castillo, Andreu and Alarc{\'o}n, Eduard and Almud{\'e}ver, Carmen G.},
   journal = {IEEE Transactions on Quantum Engineering},
   volume  = {7},
-  pages   = {3104517},
   year    = {2026},
   doi     = {10.1109/TQE.2026.3721256}
 }

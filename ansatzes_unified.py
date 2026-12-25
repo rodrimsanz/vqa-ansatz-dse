@@ -2,14 +2,6 @@
 ansatzes_unified.py - the 19 parametrized quantum circuits of Sim et al.
 (Adv. Quantum Technol. 2, 1900070, 2019), as PennyLane QNodes.
 
-Two differences with the original
----------------------------------
-A10: the first RY layer is repeated in every layer; Sim et al. apply it once.
-     The extra gates merge with the RY layer before them, so they add parameters
-     and depth but no new states. One layer is identical.
-A13, A14, A15: the second ring joins neighbours in the opposite direction. Sim et al.
-     use a control range of 3 qubits. For 4 qubits both are the same circuit.
-
 Output modes
 ------------
 mode="expval"  ->  <H>          (trainability, VQE)

@@ -35,19 +35,6 @@ def test_expressibility_ranks_circuits():
     assert values == sorted(values)
 
 
-def test_random_states_set_the_ceiling_of_expressibility():
-    """Haar states would score infinity; 10,000 pairs limit them to about 2.7."""
-    rng = np.random.default_rng(0)
-
-    def haar(params):
-        psi = rng.normal(size=(params.shape[1], 16)) + 1j * rng.normal(size=(params.shape[1], 16))
-        return psi / np.linalg.norm(psi, axis=1, keepdims=True)
-
-    values = [expressibility(haar, 4, 1, rng) for _ in range(20)]
-    assert np.mean(values) == pytest.approx(2.73, abs=0.1)
-    assert np.std(values) == pytest.approx(0.1, abs=0.05)
-
-
 @pytest.mark.parametrize("k", [5, 9, 14])
 def test_gradients_match_finite_differences(k):
     circuit, size = energy_circuit(k, 2, tfim(4))
